@@ -36,20 +36,21 @@ class AssemblyError(ValueError):
 
 CONSTANT_BITS = 23
 ADDRESS_BITS = 16
+OPERAND_BITS = {
+    Opcode.LOAD_CONSTANT: CONSTANT_BITS,
+    Opcode.READ_MEMORY: 0,
+    Opcode.WRITE_MEMORY: ADDRESS_BITS,
+    Opcode.REMAINDER: ADDRESS_BITS,
+}
 DECIMAL = r"(-?[0-9]+)"
 
 RULES = (
-    (re.compile(rf"acc\s*=\s*{DECIMAL}"), Opcode.LOAD_CONSTANT, CONSTANT_BITS),
-    (re.compile(r"acc\s*=\s*mem\s*\[\s*acc\s*\]"), Opcode.READ_MEMORY, None),
-    (
-        re.compile(rf"mem\s*\[\s*{DECIMAL}\s*\]\s*=\s*acc"),
-        Opcode.WRITE_MEMORY,
-        ADDRESS_BITS,
-    ),
+    (re.compile(rf"acc\s*=\s*{DECIMAL}"), Opcode.LOAD_CONSTANT),
+    (re.compile(r"acc\s*=\s*mem\s*\[\s*acc\s*\]"), Opcode.READ_MEMORY),
+    (re.compile(rf"mem\s*\[\s*{DECIMAL}\s*\]\s*=\s*acc"), Opcode.WRITE_MEMORY),
     (
         re.compile(rf"acc\s*=\s*acc\s*%\s*mem\s*\[\s*{DECIMAL}\s*\]"),
         Opcode.REMAINDER,
-        ADDRESS_BITS,
     ),
 )
 
@@ -69,11 +70,12 @@ def parse_operand(decimal: str, bit_width: int, line_number: int) -> int:
 
 def parse_instruction(text: str, line_number: int) -> Instruction:
     """Разобрать одну строку без комментария и крайних пробелов."""
-    for pattern, opcode, bit_width in RULES:
+    for pattern, opcode in RULES:
         match = pattern.fullmatch(text)
         if match is None:
             continue
-        if bit_width is None:
+        bit_width = OPERAND_BITS[opcode]
+        if not bit_width:
             return Instruction(opcode)
         return Instruction(
             opcode, parse_operand(match.group(1), bit_width, line_number)

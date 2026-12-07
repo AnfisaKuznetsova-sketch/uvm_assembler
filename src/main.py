@@ -2,11 +2,11 @@
 
 import argparse
 from pathlib import Path
-from tempfile import NamedTemporaryFile
 from typing import Optional
 
 from assembler import AssemblyError, parse_program
 from machine_code import encode_instruction
+from output_file import write_binary
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -20,21 +20,6 @@ def build_parser() -> argparse.ArgumentParser:
         "--test-mode", action="store_true", help="Вывести байты команд"
     )
     return parser
-
-
-def write_binary(output: Path, commands: list[bytes]) -> None:
-    """Записать команды целиком перед заменой выходного файла."""
-    temporary_path = None
-    try:
-        with NamedTemporaryFile(
-            mode="wb", dir=output.parent, prefix=".uvm-", delete=False
-        ) as temporary:
-            temporary_path = Path(temporary.name)
-            temporary.writelines(commands)
-        temporary_path.replace(output)
-    finally:
-        if temporary_path is not None:
-            temporary_path.unlink(missing_ok=True)
 
 
 def main(argv: Optional[list[str]] = None) -> int:
