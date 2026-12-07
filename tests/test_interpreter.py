@@ -76,6 +76,37 @@ class InterpreterTests(unittest.TestCase):
         expected = list(zip(range(200, 205), [2, 0, 4, 0, 4095]))
         self.assertEqual(self.read_memory(), expected)
 
+    def test_elementwise_remainder_for_three_programs(self):
+        """Сверить два входных вектора и новый вектор из девяти остатков."""
+        cases = (
+            (
+                [17, 23, 42, 19, 64, 88, 91, 100, 123],
+                [5, 7, 10, 3, 9, 12, 11, 30, 17],
+                [2, 2, 2, 1, 1, 4, 3, 10, 4],
+            ),
+            (
+                [0, 5, 12, 4, 0, 9, 16, 1, 8],
+                [7, 5, 4, 9, 1, 1, 20, 2, 8],
+                [0, 0, 0, 4, 0, 0, 16, 1, 0],
+            ),
+            (
+                [
+                    8388607, 8000000, 65536, 65535, 4097, 4096,
+                    1048576, 1048577, 8388606,
+                ],
+                [4096, 1000003, 257, 256, 1024, 4096, 65535, 524288, 8388607],
+                [4095, 999979, 1, 255, 1, 0, 16, 1, 8388606],
+            ),
+        )
+        for number, (left, right, remainder) in enumerate(cases, start=1):
+            with self.subTest(example=number):
+                source = COPY_ARRAY.parent / f"vector_remainder_{number}.asm"
+                self.assemble(source)
+                result = self.interpret("300:326")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                expected = list(zip(range(300, 327), left + right + remainder))
+                self.assertEqual(self.read_memory(), expected)
+
     def test_zero_divisor_preserves_existing_dump(self):
         """Сообщить о нулевом делителе и сохранить прежний XML-дамп."""
         self.source.write_text(

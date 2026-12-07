@@ -1,0 +1,87 @@
+# Пример 1. Различные делимые и делители.
+
+# Вектор A, ячейки 300–308.
+acc = 17
+mem[300] = acc
+acc = 23
+mem[301] = acc
+acc = 42
+mem[302] = acc
+acc = 19
+mem[303] = acc
+acc = 64
+mem[304] = acc
+acc = 88
+mem[305] = acc
+acc = 91
+mem[306] = acc
+acc = 100
+mem[307] = acc
+acc = 123
+mem[308] = acc
+
+# Вектор B, ячейки 309–317.
+acc = 5
+mem[309] = acc
+acc = 7
+mem[310] = acc
+acc = 10
+mem[311] = acc
+acc = 3
+mem[312] = acc
+acc = 9
+mem[313] = acc
+acc = 12
+mem[314] = acc
+acc = 11
+mem[315] = acc
+acc = 30
+mem[316] = acc
+acc = 17
+mem[317] = acc
+
+# Вектор C, ячейки 318–326.
+acc = 300
+acc = mem[acc]
+acc = acc % mem[309]
+mem[318] = acc
+
+acc = 301
+acc = mem[acc]
+acc = acc % mem[310]
+mem[319] = acc
+
+acc = 302
+acc = mem[acc]
+acc = acc % mem[311]
+mem[320] = acc
+
+acc = 303
+acc = mem[acc]
+acc = acc % mem[312]
+mem[321] = acc
+
+acc = 304
+acc = mem[acc]
+acc = acc % mem[313]
+mem[322] = acc
+
+acc = 305
+acc = mem[acc]
+acc = acc % mem[314]
+mem[323] = acc
+
+acc = 306
+acc = mem[acc]
+acc = acc % mem[315]
+mem[324] = acc
+
+acc = 307
+acc = mem[acc]
+acc = acc % mem[316]
+mem[325] = acc
+
+acc = 308
+acc = mem[acc]
+acc = acc % mem[317]
+mem[326] = acc
