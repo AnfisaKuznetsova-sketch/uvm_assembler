@@ -11,6 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 COPY_ARRAY = ROOT / "tests" / "fixtures" / "copy_array.asm"
+REMAINDER = ROOT / "tests" / "fixtures" / "remainder.asm"
 
 
 class InterpreterTests(unittest.TestCase):
@@ -67,6 +68,29 @@ class InterpreterTests(unittest.TestCase):
         values = [17, 256, 4096, 0] * 2
         self.assertEqual(self.read_memory(), list(zip(range(100, 108), values)))
 
+    def test_remainder_values_in_memory(self):
+        """Сверить остатки от деления после записи в память."""
+        self.assemble(REMAINDER)
+        result = self.interpret("200:204")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        expected = list(zip(range(200, 205), [2, 0, 4, 0, 4095]))
+        self.assertEqual(self.read_memory(), expected)
+
+    def test_zero_divisor_preserves_existing_dump(self):
+        """Сообщить о нулевом делителе и сохранить прежний XML-дамп."""
+        self.source.write_text(
+            "acc = 17\nmem[200] = acc\nacc = acc % mem[150]\n",
+            encoding="utf-8",
+        )
+        self.assemble(self.source)
+        self.dump.write_bytes(b"previous result")
+        result = self.interpret("200:200")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("Деление на ноль в команде по адресу 7", result.stderr)
+        self.assertIn("В ячейке 150 хранится 0", result.stderr)
+        self.assertEqual(result.stdout, "")
+        self.assertEqual(self.dump.read_bytes(), b"previous result")
+
     def test_write_changes_bytes_of_a_future_instruction(self):
         """Записать в общую память и выполнить изменённую команду."""
         self.source.write_text(
@@ -117,14 +141,13 @@ class InterpreterTests(unittest.TestCase):
         self.assertIn("превышает 65536 байт", result.stderr)
         self.assertFalse(self.dump.exists())
 
-    def test_malformed_and_unsupported_commands_preserve_dump(self):
+    def test_malformed_commands_preserve_dump(self):
         """Сообщить причину ошибки и сохранить существующий дамп."""
         self.dump.write_bytes(b"previous result")
         cases = (
             ("00", "неизвестный код операции"),
             ("10 00", "команда обрезана"),
             ("53", "резервные биты"),
-            ("14 00 00", "взятие остатка относится к этапу 4"),
         )
         for binary, message in cases:
             with self.subTest(binary=binary):

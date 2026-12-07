@@ -45,9 +45,15 @@ def execute_program(program: bytes) -> list[int]:
             assert instruction.operand is not None
             memory[instruction.operand] = accumulator
         else:
-            raise ExecutionError(
-                f"Адрес {address}: взятие остатка относится к этапу 4."
-            )
+            assert instruction.opcode is Opcode.REMAINDER
+            assert instruction.operand is not None
+            divisor = memory[instruction.operand]
+            if divisor == 0:
+                raise ExecutionError(
+                    f"Деление на ноль в команде по адресу {address}. "
+                    f"В ячейке {instruction.operand} хранится 0."
+                )
+            accumulator %= divisor
         address = next_address
     return memory
 
