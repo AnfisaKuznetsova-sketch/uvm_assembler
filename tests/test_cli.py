@@ -10,10 +10,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SPECIFICATION = ROOT / "tests" / "fixtures" / "specification.asm"
+SPECIFICATION_BYTES = bytes.fromhex("50 D6 00 00 13 76 46 00 14 ED 00")
 
 
 class AssemblerTests(unittest.TestCase):
-    """Контрольные примеры и проверки ошибок первого этапа."""
+    """Контрольные примеры и проверки ошибок ассемблера."""
 
     def setUp(self):
         """Подготовить временные пути для входа и выхода."""
@@ -42,23 +43,29 @@ class AssemblerTests(unittest.TestCase):
         """Сохранить текст программы для проверки."""
         self.source.write_text(text, encoding="utf-8")
 
-    def test_specification_fields(self):
-        """Сверить весь вывод с полями контрольных команд из задания."""
+    def test_specification_bytes(self):
+        """Сверить вывод и двоичный файл с байтами из задания."""
         result = self.assemble(SPECIFICATION, "--test-mode")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(
             result.stdout.splitlines(),
-            ["(A=16, B=857)", "(A=19)", "(A=54, B=281)", "(A=20, B=948)"],
+            [
+                "Ассемблировано команд: 4",
+                "0x50, 0xD6, 0x00, 0x00",
+                "0x13",
+                "0x76, 0x46, 0x00",
+                "0x14, 0xED, 0x00",
+            ],
         )
-        self.assertFalse(self.output.exists())
+        self.assertEqual(self.output.read_bytes(), SPECIFICATION_BYTES)
 
-    def test_normal_run_preserves_existing_output(self):
-        """Проверить обычный режим с существующим выходным файлом."""
+    def test_normal_run_replaces_existing_output(self):
+        """Заменить существующий файл и вывести только число команд."""
         self.output.write_bytes(b"existing binary")
         result = self.assemble(SPECIFICATION)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout, "")
-        self.assertEqual(self.output.read_bytes(), b"existing binary")
+        self.assertEqual(result.stdout.strip(), "Ассемблировано команд: 4")
+        self.assertEqual(self.output.read_bytes(), SPECIFICATION_BYTES)
 
     def test_whitespace_comments_and_boundary_values(self):
         """Проверить пробелы, комментарии и крайние допустимые операнды."""
@@ -75,22 +82,52 @@ class AssemblerTests(unittest.TestCase):
         self.assertEqual(
             result.stdout.splitlines(),
             [
-                "(A=16, B=0)",
-                "(A=16, B=8388607)",
-                "(A=19)",
-                "(A=54, B=65535)",
-                "(A=20, B=0)",
+                "Ассемблировано команд: 5",
+                "0x10, 0x00, 0x00, 0x00",
+                "0xD0, 0xFF, 0xFF, 0x1F",
+                "0x13",
+                "0xF6, 0xFF, 0x3F",
+                "0x14, 0x00, 0x00",
             ],
         )
 
     def test_invalid_syntax_reports_source_line(self):
         """Сообщить номер строки и завершиться без частичного вывода."""
         self.write_source("acc = 1\n# комментарий\nacc = mem[12]\n")
+        self.output.write_bytes(SPECIFICATION_BYTES)
         result = self.assemble(self.source, "--test-mode")
         self.assertEqual(result.returncode, 2)
         self.assertIn("Строка 3", result.stderr)
         self.assertIn("acc = mem[12]", result.stderr)
         self.assertEqual(result.stdout, "")
+        self.assertEqual(self.output.read_bytes(), SPECIFICATION_BYTES)
+
+    def test_empty_program(self):
+        """Собрать исходник из пустых строк и комментариев в пустой файл."""
+        self.write_source("# комментарий\n\n")
+        result = self.assemble(self.source, "--test-mode")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "Ассемблировано команд: 0")
+        self.assertEqual(self.output.read_bytes(), b"")
+
+    def test_output_same_as_source(self):
+        """Отклонить общий путь для исходника и выходного файла."""
+        source_text = "acc = 857\n"
+        self.write_source(source_text)
+        self.output = self.source
+        result = self.assemble(self.source)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("совпадают", result.stderr)
+        self.assertEqual(self.source.read_text(encoding="utf-8"), source_text)
+
+    def test_output_is_directory(self):
+        """Обработать ошибку записи и удалить временный файл."""
+        self.output.mkdir()
+        result = self.assemble(SPECIFICATION, "--test-mode")
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(result.stdout, "")
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertEqual(list(self.output.parent.iterdir()), [self.output])
 
     def test_out_of_range_operands(self):
         """Отклонить отрицательные числа и переполнение обоих форматов."""
@@ -113,7 +150,7 @@ class AssemblerTests(unittest.TestCase):
         self.source.write_text("acc = 857\n", encoding="utf-8-sig")
         result = self.assemble(self.source, "--test-mode")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout.strip(), "(A=16, B=857)")
+        self.assertEqual(self.output.read_bytes(), bytes.fromhex("50 D6 00 00"))
 
     def test_missing_source(self):
         """Обработать отсутствующий файл средствами CLI."""
