@@ -5,7 +5,7 @@ import xml.etree.ElementTree as element_tree
 from pathlib import Path
 from typing import Optional
 
-from assembler import ADDRESS_BITS, Opcode
+from assembler import ADDRESS_BITS, Instruction, Opcode
 from machine_code import MachineCodeError, decode_instruction
 from output_file import write_binary
 
@@ -45,17 +45,26 @@ def execute_program(program: bytes) -> list[int]:
             assert instruction.operand is not None
             memory[instruction.operand] = accumulator
         else:
-            assert instruction.opcode is Opcode.REMAINDER
-            assert instruction.operand is not None
-            divisor = memory[instruction.operand]
-            if divisor == 0:
-                raise ExecutionError(
-                    f"Деление на ноль в команде по адресу {address}. "
-                    f"В ячейке {instruction.operand} хранится 0."
-                )
-            accumulator %= divisor
+            accumulator = execute_remainder(
+                instruction, memory, accumulator, address
+            )
         address = next_address
     return memory
+
+
+def execute_remainder(
+    instruction: Instruction, memory: list[int], accumulator: int, address: int
+) -> int:
+    """Вычислить остаток от деления аккумулятора на значение из памяти."""
+    assert instruction.opcode is Opcode.REMAINDER
+    assert instruction.operand is not None
+    divisor = memory[instruction.operand]
+    if divisor == 0:
+        raise ExecutionError(
+            f"Деление на ноль в команде по адресу {address}. "
+            f"В ячейке {instruction.operand} хранится 0."
+        )
+    return accumulator % divisor
 
 
 def parse_range(value: str) -> tuple[int, int]:
